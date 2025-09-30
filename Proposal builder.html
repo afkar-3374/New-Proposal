@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Proposal Builder</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #f4f6f9;
+      color: #333;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .container {
+      max-width: 800px;
+      margin: auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    label {
+      font-weight: bold;
+      display: block;
+      margin-top: 15px;
+    }
+    input, textarea, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    textarea {
+      resize: vertical;
+    }
+    button {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    button:hover {
+      background: #45a049;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    table, th, td {
+      border: 1px solid #ddd;
+    }
+    th, td {
+      text-align: center;
+      padding: 8px;
+    }
+    th {
+      background: #f2f2f2;
+    }
+    .btn-small {
+      padding: 5px 8px;
+      font-size: 14px;
+      background: #e74c3c;
+    }
+    .actions {
+      margin-top: 20px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .preview-box {
+      margin-top: 20px;
+      padding: 15px;
+      border: 1px dashed #aaa;
+      border-radius: 8px;
+      background: #fafafa;
+    }
+  </style>
+</head>
+<body>
+  <h1>Proposal Builder</h1>
+  <div class="container">
+    <label>Client Name:</label>
+    <input type="text" id="clientName" placeholder="Enter client name">
+
+    <label>Project Name:</label>
+    <input type="text" id="projectName" placeholder="Enter project name">
+
+    <label>Project Description (How it works):</label>
+    <textarea id="projectDesc" rows="3" placeholder="Write a short paragraph..."></textarea>
+
+    <h3>Items Needed</h3>
+    <div>
+      <input type="text" id="itemName" placeholder="Item name">
+      <input type="number" id="itemQty" placeholder="Quantity">
+      <input type="number" id="itemPrice" placeholder="Price per piece">
+      <button onclick="addItem()">Add Item</button>
+    </div>
+
+    <table id="itemsTable">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Qty</th>
+          <th>Price/pc</th>
+          <th>Total</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <h3>Total Cost: <span id="totalCost">0</span> ₹</h3>
+
+    <label>Additional Notes:</label>
+    <textarea id="notes" rows="3" placeholder="Any extra notes..."></textarea>
+
+    <div class="actions">
+      <button onclick="previewProposal()">Preview Proposal</button>
+      <button onclick="downloadPDF()">Download as PDF</button>
+    </div>
+
+    <div id="preview" class="preview-box" style="display:none;"></div>
+  </div>
+
+  <script>
+    let items = [];
+
+    function addItem() {
+      const name = document.getElementById("itemName").value;
+      const qty = parseInt(document.getElementById("itemQty").value);
+      const price = parseFloat(document.getElementById("itemPrice").value);
+
+      if (!name || !qty || !price) {
+        alert("Please fill all fields!");
+        return;
+      }
+
+      items.push({ name, qty, price });
+      updateTable();
+      document.getElementById("itemName").value = "";
+      document.getElementById("itemQty").value = "";
+      document.getElementById("itemPrice").value = "";
+    }
+
+    function removeItem(index) {
+      items.splice(index, 1);
+      updateTable();
+    }
+
+    function updateTable() {
+      const tbody = document.querySelector("#itemsTable tbody");
+      tbody.innerHTML = "";
+      let total = 0;
+
+      items.forEach((item, index) => {
+        const row = `<tr>
+          <td>${item.name}</td>
+          <td>${item.qty}</td>
+          <td>${item.price}</td>
+          <td>${(item.qty * item.price).toFixed(2)}</td>
+          <td><button class="btn-small" onclick="removeItem(${index})">X</button></td>
+        </tr>`;
+        tbody.innerHTML += row;
+        total += item.qty * item.price;
+      });
+
+      document.getElementById("totalCost").innerText = total.toFixed(2);
+    }
+
+    function previewProposal() {
+      const client = document.getElementById("clientName").value;
+      const project = document.getElementById("projectName").value;
+      const desc = document.getElementById("projectDesc").value;
+      const notes = document.getElementById("notes").value;
+      const total = document.getElementById("totalCost").innerText;
+
+      let html = `<h2>${project}</h2>`;
+      html += `<p><strong>Client:</strong> ${client}</p>`;
+      html += `<p><strong>Description:</strong> ${desc}</p>`;
+      html += `<h3>Items Needed</h3><ul>`;
+      items.forEach(i => {
+        html += `<li>${i.name} - ${i.qty} x ${i.price} = ${(i.qty * i.price).toFixed(2)}</li>`;
+      });
+      html += `</ul><h3>Total Cost: ${total} ₹</h3>`;
+      if (notes) html += `<p><strong>Notes:</strong> ${notes}</p>`;
+
+      const preview = document.getElementById("preview");
+      preview.innerHTML = html;
+      preview.style.display = "block";
+    }
+
+    function downloadPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      const client = document.getElementById("clientName").value;
+      const project = document.getElementById("projectName").value;
+      const desc = document.getElementById("projectDesc").value;
+      const notes = document.getElementById("notes").value;
+      const total = document.getElementById("totalCost").innerText;
+
+      let y = 20;
+      doc.setFontSize(16);
+      doc.text("Project Proposal", 105, y, { align: "center" });
+      y += 10;
+      doc.setFontSize(12);
+      doc.text(`Client: ${client}`, 20, y); y += 8;
+      doc.text(`Project: ${project}`, 20, y); y += 8;
+      doc.text("Description:", 20, y); y += 8;
+      doc.text(desc, 20, y, { maxWidth: 170 }); y += 20;
+
+      doc.text("Items Needed:", 20, y); y += 8;
+      items.forEach(i => {
+        doc.text(`- ${i.name}: ${i.qty} x ${i.price} = ${(i.qty * i.price).toFixed(2)}`, 25, y);
+        y += 7;
+      });
+
+      y += 5;
+      doc.text(`Total Cost: ${total} ₹`, 20, y); y += 10;
+
+      if (notes) {
+        doc.text("Notes:", 20, y); y += 8;
+        doc.text(notes, 20, y, { maxWidth: 170 });
+      }
+
+      doc.save("proposal.pdf");
+    }
+  </script>
+</body>
+</html>
